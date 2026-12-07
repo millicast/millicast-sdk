@@ -12,7 +12,7 @@ let payloadTypeCodec = {}
 const synchronizationSources = {}
 let synchronizationSourcesWithMetadata = []
 
-function createReceiverTransform (mid) {
+export function createReceiverTransform (mid) {
   return new TransformStream({
     start () {},
     flush () {},
@@ -20,9 +20,13 @@ function createReceiverTransform (mid) {
       if (isVideoFrame(encodedFrame)) {
         const frameCodec = payloadTypeCodec[encodedFrame.getMetadata().payloadType]?.toUpperCase() || codec?.toUpperCase()
         if (frameCodec === 'H264') {
-          const metadata = extractH26xMetadata(encodedFrame, frameCodec)
-          if (metadata.timecode || metadata.unregistered || metadata.seiPicTimingTimeCodeArray?.length > 0) {
-            self.postMessage({ event: 'metadata', mid, metadata })
+          try {
+            const metadata = extractH26xMetadata(encodedFrame, frameCodec)
+            if (metadata.timecode || metadata.unregistered || metadata.seiPicTimingTimeCodeArray?.length > 0) {
+              self.postMessage({ event: 'metadata', mid, metadata })
+            }
+          } catch (error) {
+            logger.warn('Failed to extract H.264 metadata', error)
           }
         }
         self.postMessage({

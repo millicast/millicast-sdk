@@ -336,11 +336,19 @@ function getSeiNalus (frameBuffer, codec) {
       switch (naluType) {
         case NALUType.PPS_H264:
         case NALUType.PPS_H265:
-          spsState.collectPPS(removePreventionBytes(nalu.subarray(startCodeLength + headerLength)))
+          try {
+            spsState.collectPPS(removePreventionBytes(nalu.subarray(startCodeLength + headerLength)))
+          } catch (err) {
+            console.info('Failed to parse SPS/PPS. Will not be able to extract PIC timing metadata', err)
+          }
           break
         case NALUType.SPS_H264:
         case NALUType.SPS_H265:
-          spsState.collectSPS(removePreventionBytes(nalu.subarray(startCodeLength + headerLength)))
+          try {
+            spsState.collectSPS(removePreventionBytes(nalu.subarray(startCodeLength + headerLength)))
+          } catch (err) {
+            console.info('Failed to parse SPS/PPS. Will not be able to extract PIC timing metadata', err)
+          }
           break
         case NALUType.SLICE_IDR:
         case NALUType.SLICE_NON_IDR:
@@ -440,13 +448,18 @@ function getSeiPicTimingTimecode (metadata, payloadContent) {
     console.warn('Cannot find the active SPS')
     return
   }
-  const hrdParameters = spsState.activeSPS.vui_parameters.nal_hrd_parameters ?? spsState.activeSPS.vui_parameters.vcl_hrd_parameters
+  if (!spsState.activeSPS.vui_parameters) {
+    console.warn('VUI parameters are not present in the active SPS')
+    return
+  }
+  const vui = spsState.activeSPS.vui_parameters
+  const hrdParameters = vui.nal_hrd_parameters ?? vui.vcl_hrd_parameters
   const options = {
     cpb_dpb_delays_present_flag: hrdParameters ? 1 : 0,
     cpb_removal_delay_length_minus1: hrdParameters?.cpb_removal_delay_length_minus1 ?? 23,
     dpb_output_delay_length_minus1: hrdParameters?.dpb_output_delay_length_minus1 ?? 23,
     time_offset_length: hrdParameters ? hrdParameters.time_offset_length ?? 24 : undefined,
-    pic_struct_present_flag: spsState.activeSPS.vui_parameters.pic_struct_present_flag ?? 0
+    pic_struct_present_flag: vui.pic_struct_present_flag ?? 0
   }
   if (!options.pic_struct_present_flag) {
     console.warn('pic_struct_present_flag is not present')
@@ -550,19 +563,23 @@ export function extractH26xMetadata (encodedFrame, codec) {
   const metadata = {}
   spsState.codec = codec
   getSeiNalus(new Uint8Array(encodedFrame.data), codec).forEach((nalu) => {
-    const startCodeLength = nalu[2] === 0x01 ? 3 : 4
-    const headerLength = codec === 'H264' ? 1 : 2
-    const rbsp = removePreventionBytes(nalu.subarray(startCodeLength + headerLength))
-    const payload = extractSEIPayload(rbsp)
-    switch (payload.type) {
-      case SEI_Payload_Type.PIC_TIMING:
-        getSeiPicTimingTimecode(metadata, payload.content)
-        break
-      case SEI_Payload_Type.USER_DATA_UNREGISTERED:
-        getSeiUserUnregisteredData(metadata, payload.content)
-        break
-      default:
-        break
+    try {
+      const startCodeLength = nalu[2] === 0x01 ? 3 : 4
+      const headerLength = codec === 'H264' ? 1 : 2
+      const rbsp = removePreventionBytes(nalu.subarray(startCodeLength + headerLength))
+      const payload = extractSEIPayload(rbsp)
+      switch (payload.type) {
+        case SEI_Payload_Type.PIC_TIMING:
+          getSeiPicTimingTimecode(metadata, payload.content)
+          break
+        case SEI_Payload_Type.USER_DATA_UNREGISTERED:
+          getSeiUserUnregisteredData(metadata, payload.content)
+          break
+        default:
+          break
+      }
+    } catch (error) {
+      console.warn('Failed to parse SEI metadata', error)
     }
   })
   return metadata
