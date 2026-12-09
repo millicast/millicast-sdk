@@ -29,3 +29,8 @@ Feature: Malformed H.264 metadata does not interrupt video frames
     Given an H.264 frame with invalid pic timing and valid user-unregistered SEI
     When I extract H.264 metadata
     Then extraction does not throw and includes the user-unregistered content
+
+  Scenario: A malformed timestamp SEI does not mislabel earlier unregistered metadata
+    Given an H.264 frame with valid unregistered data followed by an invalid TIMECODE SEI
+    When I extract H.264 metadata
+    Then the earlier UUID and unregistered content are preserved

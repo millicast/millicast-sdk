@@ -5,6 +5,7 @@ import { createReceiverTransform } from '../../src/workers/TransformWorker.worke
 
 const feature = loadFeature('../features/MalformedH264Metadata.feature', { loadRelativePath: true, errors: true })
 const targetUuid = Uint8Array.from(Buffer.from('dc45e9bde6d948b7962cd820d923eeef', 'hex'))
+const timecodeUuid = Uint8Array.from(Buffer.from('9a21f3be31f04b78b0bec7f7dbb97250', 'hex'))
 const userContent = new TextEncoder().encode('metadata survives')
 
 function createNalu (header, rbsp) {
@@ -68,6 +69,11 @@ function createIdrNalu () {
 
 function createUnregisteredSeiNalu () {
   const content = Uint8Array.from([...targetUuid, ...userContent])
+  return createNalu(0x06, [0x05, content.byteLength, ...content, 0x80])
+}
+
+function createMalformedTimecodeSeiNalu () {
+  const content = Uint8Array.from([...timecodeUuid, ...new Uint8Array(8).fill(0xff)])
   return createNalu(0x06, [0x05, content.byteLength, ...content, 0x80])
 }
 
@@ -251,6 +257,27 @@ defineFeature(feature, test => {
     })
 
     then('extraction does not throw and includes the user-unregistered content', () => {
+      expect(Array.from(metadata.unregistered)).toEqual(Array.from(userContent))
+    })
+  })
+
+  test('A malformed timestamp SEI does not mislabel earlier unregistered metadata', ({ given, when, then }) => {
+    let frame
+    let metadata
+
+    given('an H.264 frame with valid unregistered data followed by an invalid TIMECODE SEI', () => {
+      const invalidTimestamp = new Uint8Array(8).fill(0xff)
+        .reduce((value, byte) => (value << 8n) + BigInt(byte), 0n)
+      expect(() => new Date(Number(invalidTimestamp)).toISOString()).toThrow(RangeError)
+      frame = createFrame(createUnregisteredSeiNalu(), createMalformedTimecodeSeiNalu())
+    })
+
+    when('I extract H.264 metadata', () => {
+      metadata = extractH26xMetadata({ data: frame.buffer }, 'H264')
+    })
+
+    then('the earlier UUID and unregistered content are preserved', () => {
+      expect(Array.from(metadata.uuid)).toEqual(Array.from(targetUuid))
       expect(Array.from(metadata.unregistered)).toEqual(Array.from(userContent))
     })
   })

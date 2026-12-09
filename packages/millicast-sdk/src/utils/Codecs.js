@@ -402,33 +402,35 @@ function resolveUnregisteredMessageType (uuid) {
 }
 
 function getSeiUserUnregisteredData (metadata, payloadContent) {
-  let idx = 0
-  metadata.uuid = payloadContent.subarray(idx, idx + 16)
-  idx += 16
+  const uuid = payloadContent.subarray(0, 16)
 
   // There are 3 possible pathways here
   // the old UUID - where-in there is no timecode in the body
   // the new UUID - where-in there is timecode in the body
   // AMF/KLV timestamps - where there is no other data to parse
-  const messageType = resolveUnregisteredMessageType(metadata.uuid)
-  const content = payloadContent.subarray(idx)
+  const messageType = resolveUnregisteredMessageType(uuid)
+  const content = payloadContent.subarray(16)
   switch (messageType) {
     case UNREGISTERED_MESSAGE_TYPE.LEGACY:
     case UNREGISTERED_MESSAGE_TYPE.OTHER:
+      metadata.uuid = uuid
       metadata.unregistered = content
       break
-    case UNREGISTERED_MESSAGE_TYPE.TIMECODE:
-      metadata.timecode = convertSEITimestamp(content)
+    case UNREGISTERED_MESSAGE_TYPE.TIMECODE: {
+      const timecode = convertSEITimestamp(content)
+      metadata.uuid = uuid
+      metadata.timecode = timecode
       break
+    }
     case UNREGISTERED_MESSAGE_TYPE.NEW: {
       // we need to separate two sub-arrays here - one for timecode and the remainer to unregistered
       // Do not make assumptions on the size of a date object as a byte array
-      let index = 0
       const timecodeBufferLength = numberToByteArray(Date.now()).length
-      const timecodeSubArray = content.subarray(index, timecodeBufferLength)
-      index += timecodeBufferLength
-      const metadataSubArray = content.subarray(index)
-      metadata.timecode = convertSEITimestamp(timecodeSubArray)
+      const timecodeSubArray = content.subarray(0, timecodeBufferLength)
+      const metadataSubArray = content.subarray(timecodeBufferLength)
+      const timecode = convertSEITimestamp(timecodeSubArray)
+      metadata.uuid = uuid
+      metadata.timecode = timecode
       metadata.unregistered = metadataSubArray
       break
     }
