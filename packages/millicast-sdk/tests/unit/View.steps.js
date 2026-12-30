@@ -57,6 +57,49 @@ const mockTokenGenerator = jest.fn(() => {
   }
 })
 
+describe('Viewer layer floors', () => {
+  let viewer
+
+  beforeEach(() => {
+    viewer = new View(undefined, mockTokenGenerator)
+    viewer.signaling = new Signaling()
+    viewer.webRTCPeer = {
+      getRTCPeer: () => ({ getTransceivers: () => [{ mid: '0' }, { mid: '1' }] })
+    }
+  })
+
+  test.each([
+    [{ minHeight: 360, minBitrate: 300000 }, { minHeight: 360, minBitrate: 300000 }],
+    [{ minHeight: 0 }, { minHeight: 0 }],
+    [{ minBitrate: 0 }, { minBitrate: 0 }],
+    [undefined, {}]
+  ])('select forwards layer options %j', async (layer, expectedLayer) => {
+    await viewer.select(layer)
+
+    expect(viewer.signaling.cmd).toHaveBeenCalledWith('select', { layer: expectedLayer })
+  })
+
+  test('project forwards layer options per video track', async () => {
+    const mapping = [
+      { media: 'video', mediaId: '0', layer: { minHeight: 360, minBitrate: 300000 } },
+      { media: 'video', mediaId: '1', layer: { minHeight: 0, minBitrate: 0 } },
+      { media: 'audio' }
+    ]
+
+    await viewer.project('source', mapping)
+
+    expect(viewer.signaling.cmd).toHaveBeenCalledWith('project', { sourceId: 'source', mapping })
+  })
+
+  test('project does not send layer options for an invalid mapping', async () => {
+    await expect(viewer.project('source', [
+      { media: 'video', mediaId: '2', layer: { minHeight: 360, minBitrate: 300000 } }
+    ])).rejects.toThrow('2 mid not found in local transceivers')
+
+    expect(viewer.signaling.cmd).not.toHaveBeenCalled()
+  })
+})
+
 defineFeature(feature, test => {
   beforeEach(() => {
     jest.spyOn(Signaling.prototype, 'subscribe').mockReturnValue('sdp')
