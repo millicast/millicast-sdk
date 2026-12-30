@@ -590,6 +590,8 @@ declare module "@millicast/sdk" {
      * @property {Number} temporalLayerId    - The temporaral layer id to send to the outgoing stream (default: max layer available)
      * @property {Number} maxSpatialLayerId  - Max spatial layer id (default: unlimited)
      * @property {Number} maxTemporalLayerId - Max temporal layer id (default: unlimited)
+     * @property {Number} [minHeight]        - Minimum ABR layer height in pixels (0: unlimited)
+     * @property {Number} [minBitrate]       - Minimum average ABR layer bitrate in bps (0: unlimited)
      */
     /**
      * @typedef {Object} SignalingSubscribeOptions
@@ -684,6 +686,14 @@ declare module "@millicast/sdk" {
          * - Max temporal layer id (default: unlimited)
          */
         maxTemporalLayerId: number
+        /**
+         * - Minimum ABR layer height in pixels (0: unlimited)
+         */
+        minHeight?: number
+        /**
+         * - Minimum average ABR layer bitrate in bps (0: unlimited)
+         */
+        minBitrate?: number
     }
     export type SignalingSubscribeOptions = {
         /**
@@ -705,7 +715,7 @@ declare module "@millicast/sdk" {
         /**
          * - Select the simulcast encoding layer and svc layers for the main video track, leave empty for automatic layer selection based on bandwidth estimation.
          */
-        layer: LayerInfo
+        layer: Partial<LayerInfo>
     }
     export type SignalingPublishOptions = {
         /**
@@ -1189,28 +1199,7 @@ declare module "@millicast/sdk" {
         /**
          * - Select the simulcast encoding layer and svc layers for the main video track, leave empty for automatic layer selection based on bandwidth estimation.
          */
-        layer?: {
-            /**
-             * - rid value of the simulcast encoding of the track  (default: automatic selection)
-             */
-            encodingId: string
-            /**
-             * - The spatial layer id to send to the outgoing stream (default: max layer available)
-             */
-            spatialLayerId: number
-            /**
-             * - The temporaral layer id to send to the outgoing stream (default: max layer available)
-             */
-            temporalLayerId: number
-            /**
-             * - Max spatial layer id (default: unlimited)
-             */
-            maxSpatialLayerId: number
-            /**
-             * - Max temporal layer id (default: unlimited)
-             */
-            maxTemporalLayerId: number
-        }
+        layer?: Partial<LayerInfo>
         /**
          * - Ask the server to use the playout delay header extension.
          */
@@ -1404,7 +1393,7 @@ declare module "@millicast/sdk" {
         /**
          * - Select the simulcast encoding layer and svc layers, only applicable to video tracks.
          */
-        layer?: LayerInfo
+        layer?: Partial<LayerInfo>
     }
 
     export type TokenGeneratorCallback = () => Promise<MillicastDirectorResponse>
@@ -1584,6 +1573,8 @@ declare module "@millicast/sdk" {
          * @property {Number} temporalLayerId    - The temporaral layer id to send to the outgoing stream (default: max layer available)
          * @property {Number} maxSpatialLayerId  - Max spatial layer id (default: unlimited)
          * @property {Number} maxTemporalLayerId - Max temporal layer id (default: unlimited)
+         * @property {Number} [minHeight]        - Minimum ABR layer height in pixels (0: unlimited)
+         * @property {Number} [minBitrate]       - Minimum average ABR layer bitrate in bps (0: unlimited)
          */
         /**
          * Connects to an active stream as subscriber.
@@ -1642,7 +1633,7 @@ declare module "@millicast/sdk" {
          * Select the simulcast encoding layer and svc layers for the main video track
          * @param {LayerInfo} layer - leave empty for automatic layer selection based on bandwidth estimation.
          */
-        select(layer?: LayerInfo): Promise<void>
+        select(layer?: Partial<LayerInfo>): Promise<void>
         /**
          * Add remote receiving track.
          * @param {String} media - Media kind ('audio' | 'video').

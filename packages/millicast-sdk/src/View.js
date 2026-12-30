@@ -72,6 +72,8 @@ export default class View extends BaseWebRTC {
      * @property {Number} temporalLayerId    - The temporaral layer id to send to the outgoing stream (default: max layer available)
      * @property {Number} maxSpatialLayerId  - Max spatial layer id (default: unlimited)
      * @property {Number} maxTemporalLayerId - Max temporal layer id (default: unlimited)
+     * @property {Number} [minHeight]        - Minimum ABR layer height in pixels (0: unlimited)
+     * @property {Number} [minBitrate]       - Minimum average ABR layer bitrate in bps (0: unlimited)
      */
 
   /**
